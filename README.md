@@ -1,49 +1,41 @@
 # Personal Finance Dashboard
 
-An interactive web application for tracking and analyzing personal finances. Built with React, TypeScript, and Python.
+A **local, synthetic-data prototype** using React, Vite and FastAPI. The active React entry point now implements transaction entry, category totals, category filtering and a summary. The backend is intentionally in-memory with decimal arithmetic and input validation; it does **not** have SQLite persistence, authentication, bank integrations or user isolation. Do not enter actual financial or personal information and do not expose it to a public network.
 
-## Features
+## Run locally (Python 3.11 and Node 22)
 
-- Interactive expense tracking
-- Visual data representation with charts
-- Spending habit analysis
-- Category-based filtering
-- Responsive design
+In one terminal:
 
-## Tech Stack
-
-- Frontend: React + TypeScript
-- Backend: Python (FastAPI)
-- Database: SQLite
-- Styling: Tailwind CSS
-- Charts: Recharts
-
-## Project Structure
-
-```
-personal-finance-dashboard/
-├── frontend/           # React frontend application
-├── backend/           # Python FastAPI backend
-└── README.md
+```sh
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+# Windows: .venv\Scripts\activate
+python -m pip install -r requirements-demo.txt
+python main.py
 ```
 
-## Setup Instructions
+In a second:
 
-### Frontend Setup
-1. Navigate to the frontend directory
-2. Install dependencies: `npm install`
-3. Start development server: `npm run dev`
+```sh
+cd frontend
+npm ci
+npm run dev -- --host localhost --port 5173 --strictPort
+```
 
-### Backend Setup
-1. Navigate to the backend directory
-2. Create virtual environment: `python -m venv venv`
-3. Activate virtual environment:
-   - Windows: `venv\Scripts\activate`
-   - Unix/MacOS: `source venv/bin/activate`
-4. Install dependencies: `pip install -r requirements.txt`
-5. Start server: `uvicorn main:app --reload`
+Open http://localhost:5173. API: http://localhost:8000/docs. Example transaction: date 2026-01-01, amount 10.50, category Synthetic, description Example, type Expense. Entries disappear when the backend restarts. This prototype displays USD, with no currency conversion.
 
-## Development
+The root convenience scripts and older TypeScript dashboard prototype are historical; use the documented commands and active JSX entry point above.
 
-- Frontend runs on: http://localhost:5173
-- Backend runs on: http://localhost:8000 
+## Checks
+
+```sh
+cd backend
+python -m unittest -v test_main
+cd ../frontend
+npm ci
+npm run build
+npm run lint
+```
+
+The API tests exercise FastAPI's HTTP entry point using isolated synthetic data. A frontend build and lint check do not establish browser integration or production readiness. Authentication, storage, tenancy and production security require a separate design/review.

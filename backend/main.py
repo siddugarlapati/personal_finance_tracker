@@ -1,67 +1,61 @@
+"""Local-only, synthetic-data finance dashboard prototype."""
+from datetime import date
+from decimal import Decimal
+from typing import Annotated, Literal
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from datetime import datetime
-import json
-from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
 app = FastAPI(title="Personal Finance Dashboard API")
-
-# Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # React frontend URL
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
-# Data Models
-class Transaction(BaseModel):
-    id: Optional[int] = None
-    date: datetime
-    amount: float
-    category: str
-    description: str
-    type: str  # "income" or "expense"
+class TransactionInput(BaseModel):
+    date: date
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2, allow_inf_nan=False)
+    category: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
+    type: Literal["income", "expense"]
 
-# In-memory storage (replace with database later)
-transactions: List[Transaction] = []
+# Deliberately ephemeral and shared within one process. Not a personal data store.
+transactions: list[TransactionInput] = []
 
 @app.get("/")
 async def read_root():
-    return {"message": "Welcome to Personal Finance Dashboard API"}
+    return {"message": "Finance Dashboard API — local synthetic-data demo"}
+
+def serialize(transaction, transaction_id):
+    return {**transaction.model_dump(mode="json"), "amount": float(transaction.amount), "id": transaction_id}
 
 @app.get("/transactions")
 async def get_transactions():
-    return transactions
+    return [serialize(t, i) for i, t in enumerate(transactions, 1)]
 
 @app.post("/transactions")
-async def create_transaction(transaction: Transaction):
-    transaction.id = len(transactions) + 1
+async def create_transaction(transaction: TransactionInput):
     transactions.append(transaction)
-    return transaction
+    return serialize(transaction, len(transactions))
 
 @app.get("/transactions/summary")
 async def get_summary():
-    total_income = sum(t.amount for t in transactions if t.type == "income")
-    total_expenses = sum(t.amount for t in transactions if t.type == "expense")
-    balance = total_income - total_expenses
-    
-    # Category-wise expenses
-    category_expenses = {}
+    income = sum((t.amount for t in transactions if t.type == "income"), Decimal("0"))
+    expenses = sum((t.amount for t in transactions if t.type == "expense"), Decimal("0"))
+    categories = {}
     for t in transactions:
         if t.type == "expense":
-            category_expenses[t.category] = category_expenses.get(t.category, 0) + t.amount
-    
+            categories[t.category] = categories.get(t.category, Decimal("0")) + t.amount
     return {
-        "total_income": total_income,
-        "total_expenses": total_expenses,
-        "balance": balance,
-        "category_expenses": category_expenses
+        "total_income": float(income),
+        "total_expenses": float(expenses),
+        "balance": float(income - expenses),
+        "category_expenses": {k: float(v) for k, v in categories.items()},
     }
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000) 
+    uvicorn.run(app, host="127.0.0.1", port=8000)
